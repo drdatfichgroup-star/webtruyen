@@ -1,11 +1,11 @@
 {
   "name": "me-truyen-cac",
   "private": true,
-  "sideEffects": false,
   "type": "module",
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "build:cf": "node -e \"const fs=require('fs');if(!fs.existsSync('.output/server/index.mjs')){require('child_process').execSync('npm run build',{stdio:'inherit'})}\"",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
