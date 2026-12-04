@@ -1,11 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
-import { SITE_NAME } from "@/lib/seo";
+import { SeoBreadcrumbs } from "@/components/SeoBreadcrumbs";
+import { buildBreadcrumbJsonLd, buildPageHead, SITE_NAME } from "@/lib/seo";
 
 export const Route = createFileRoute("/about")({
-  head: () => ({
-    meta: [{ title: `Giới Thiệu — ${SITE_NAME}` }],
-  }),
+  head: () =>
+    buildPageHead({
+      title: `Giới Thiệu Nền Tảng Đọc Truyện Chữ — ${SITE_NAME}`,
+      description: `Tìm hiểu về ${SITE_NAME} — nền tảng đọc truyện chữ trực tuyến miễn phí tối ưu trải nghiệm đọc và không gian sáng tác cho tác giả Việt.`,
+      path: "/about",
+      jsonLd: buildBreadcrumbJsonLd([
+        { name: "Trang chủ", path: "/" },
+        { name: "Giới thiệu", path: "/about" },
+      ]),
+    }),
   component: AboutPage,
 });
 
@@ -14,6 +22,7 @@ function AboutPage() {
     <div className="min-h-screen">
       <SiteHeader />
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-12">
+        <SeoBreadcrumbs items={[{ label: "Giới thiệu" }]} />
         <h1 className="text-3xl font-extrabold tracking-tight">Giới Thiệu Về {SITE_NAME}</h1>
         <div className="space-y-4 rounded-3xl border border-border bg-card/70 p-6 text-sm leading-relaxed text-foreground/90 sm:p-8">
           <p>

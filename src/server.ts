@@ -2,9 +2,8 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
-import { SITE_NAME, SITE_URL } from "./lib/seo";
-import { supabase } from "./integrations/supabase/client";
-import { buildSlugId, slugify } from "./lib/slug";
+import { resolveOrigin, xmlEscape } from "./lib/seo";
+import { generateLlmsTxt, generateRobotsTxt, generateSitemapXml } from "./lib/sitemap";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -75,6 +74,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'self';",
+  "Content-Signal": "search=yes, ai-train=yes, ai-input=yes, use=full",
 };
 
 function applySecurityHeaders(res: Response, requestUrl?: string): Response {
@@ -95,6 +95,11 @@ function applySecurityHeaders(res: Response, requestUrl?: string): Response {
         p.startsWith("/bookmarks")
       ) {
         headers.set("X-Robots-Tag", "noindex, nofollow");
+      } else {
+        headers.set(
+          "X-Robots-Tag",
+          "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+        );
       }
     } catch {
       // ignore
@@ -106,79 +111,6 @@ function applySecurityHeaders(res: Response, requestUrl?: string): Response {
     statusText: res.statusText,
     headers,
   });
-}
-
-async function generateSitemapXml(origin: string): Promise<string> {
-  const now = new Date().toISOString();
-  const safeIso = (v: string | null | undefined) => {
-    if (!v) return now;
-    const d = new Date(v);
-    return Number.isNaN(d.getTime()) ? now : d.toISOString();
-  };
-
-  const urls: string[] = [
-    `<url><loc>${origin}/</loc><lastmod>${now}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
-    `<url><loc>${origin}/featured</loc><lastmod>${now}</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>`,
-    `<url><loc>${origin}/latest</loc><lastmod>${now}</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>`,
-    `<url><loc>${origin}/about</loc><lastmod>${now}</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>`,
-  ];
-
-  try {
-    const { data: novels } = await supabase
-      .from("novels")
-      .select("id,title,updated_at,created_at,genres")
-      .order("updated_at", { ascending: false })
-      .limit(1000);
-
-    const novelIds = (novels ?? []).map((n) => n.id);
-    const chaptersByNovel: Record<
-      string,
-      Array<{ id: string; title: string; updated_at?: string; created_at: string }>
-    > = {};
-
-    if (novelIds.length > 0) {
-      const { data: chapters } = await supabase
-        .from("chapters")
-        .select("id,title,created_at,updated_at,novel_id")
-        .in("novel_id", novelIds)
-        .eq("is_published", true)
-        .order("chapter_number", { ascending: true });
-
-      for (const ch of chapters ?? []) {
-        (chaptersByNovel[ch.novel_id] ||= []).push(ch);
-      }
-    }
-
-    const genreSet = new Set<string>();
-    for (const n of novels ?? []) {
-      const nSlug = buildSlugId(n.title, n.id);
-      urls.push(
-        `<url><loc>${origin}/novel/${nSlug}</loc><lastmod>${safeIso(n.updated_at || n.created_at)}</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>`,
-      );
-
-      for (const g of n.genres ?? []) {
-        const gs = slugify(g);
-        if (gs) genreSet.add(gs);
-      }
-
-      for (const ch of chaptersByNovel[n.id] ?? []) {
-        const chSlug = buildSlugId(ch.title, ch.id);
-        urls.push(
-          `<url><loc>${origin}/read/${nSlug}/${chSlug}</loc><lastmod>${safeIso(ch.updated_at || ch.created_at)}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`,
-        );
-      }
-    }
-
-    for (const gs of genreSet) {
-      urls.push(
-        `<url><loc>${origin}/genre/${gs}</loc><lastmod>${now}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`,
-      );
-    }
-  } catch (err) {
-    console.error("Sitemap generation fallback:", err);
-  }
-
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`;
 }
 
 export default {
@@ -195,36 +127,69 @@ export default {
       }
 
       const url = new URL(request.url);
+      const origin = resolveOrigin(request.url);
+
+      // 1. Canonical trailing-slash removal (301)
+      if (url.pathname.length > 1 && url.pathname.endsWith("/")) {
+        const cleanPath = url.pathname.replace(/\/+$/, "");
+        return Response.redirect(`${origin}${cleanPath}${url.search}`, 301);
+      }
+
       const pathname = url.pathname.toLowerCase();
 
+      // 2. Redirect legacy /comic/... paths to /novel/... (301)
+      if (pathname.startsWith("/comic/")) {
+        const rest = url.pathname.slice("/comic/".length);
+        return Response.redirect(`${origin}/novel/${rest}${url.search}`, 301);
+      }
+
+      // 3. Dynamic XML Sitemap
       if (pathname === "/sitemap.xml") {
-        const xml = await generateSitemapXml(SITE_URL);
+        const xml = await generateSitemapXml(origin);
         return new Response(xml, {
           status: 200,
           headers: {
             "content-type": "application/xml; charset=utf-8",
-            "cache-control": "public, max-age=1800",
+            "cache-control": "public, max-age=1800, s-maxage=1800",
+            "x-content-type-options": "nosniff",
           },
         });
       }
 
-      if (pathname === "/robots.txt") {
-        const body = [
-          `# Robots.txt — ${SITE_NAME}`,
-          "User-agent: *",
-          "Allow: /",
-          "Disallow: /admin",
-          "Disallow: /admin-applications",
-          "Disallow: /apply",
-          "Disallow: /bookmarks",
-          "",
-          `Sitemap: ${SITE_URL}/sitemap.xml`,
-          "",
-        ].join("\n");
-
-        return new Response(body, {
+      // 4. Dynamic Sitemap Index
+      if (pathname === "/sitemap-index.xml" || pathname === "/sitemap_index.xml") {
+        const now = new Date().toISOString();
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <sitemap>\n    <loc>${xmlEscape(`${origin}/sitemap.xml`)}</loc>\n    <lastmod>${now}</lastmod>\n  </sitemap>\n</sitemapindex>`;
+        return new Response(xml, {
           status: 200,
-          headers: { "content-type": "text/plain; charset=utf-8" },
+          headers: {
+            "content-type": "application/xml; charset=utf-8",
+            "cache-control": "public, max-age=1800, s-maxage=1800",
+            "x-content-type-options": "nosniff",
+          },
+        });
+      }
+
+      // 5. Dynamic Robots.txt
+      if (pathname === "/robots.txt") {
+        return new Response(generateRobotsTxt(origin), {
+          status: 200,
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "public, max-age=3600",
+          },
+        });
+      }
+
+      // 6. Dynamic AI Search Discovery (/llms.txt)
+      if (pathname === "/llms.txt") {
+        const txt = await generateLlmsTxt(origin);
+        return new Response(txt, {
+          status: 200,
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "public, max-age=3600",
+          },
         });
       }
 

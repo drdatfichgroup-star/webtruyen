@@ -13,7 +13,13 @@ import { Compass, Home, Search, Sparkles } from "lucide-react";
 import { Toaster } from "sonner";
 import appCss from "../styles.css?url";
 import { AuthProvider } from "@/lib/auth";
-import { SITE_BRAND_FULL, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
+import {
+  buildWebsiteJsonLd,
+  SITE_BRAND_FULL,
+  SITE_NAME,
+  SITE_TAGLINE,
+  SITE_URL,
+} from "@/lib/seo";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { useNovels } from "@/lib/novels-store";
@@ -132,12 +138,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: SITE_BRAND_FULL },
       { name: "description", content: SITE_TAGLINE },
-      { name: "robots", content: "index,follow,max-image-preview:large" },
       { name: "theme-color", content: "#171a24" },
+      { name: "format-detection", content: "telephone=no" },
       { property: "og:site_name", content: SITE_NAME },
-      { property: "og:title", content: SITE_BRAND_FULL },
-      { property: "og:description", content: SITE_TAGLINE },
-      { property: "og:type", content: "website" },
       { property: "og:locale", content: "vi_VN" },
       { property: "og:url", content: SITE_URL },
     ],
@@ -148,10 +151,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400..700;1,400..700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap",
       },
+      { rel: "preconnect", href: "https://vmyrmzuiaavoyjtlzuae.supabase.co", crossOrigin: "" },
       { rel: "dns-prefetch", href: "https://vmyrmzuiaavoyjtlzuae.supabase.co" },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico" },
     ],
+    scripts: buildWebsiteJsonLd().map((schema) => ({
+      type: "application/ld+json",
+      children: JSON.stringify(schema),
+    })),
   }),
   shellComponent: RootShell,
   component: RootComponent,

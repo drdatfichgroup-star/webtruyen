@@ -8,6 +8,7 @@ import {
   Eye,
   Feather,
   Flame,
+  HelpCircle,
   Sparkles,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -16,21 +17,71 @@ import { NovelCover } from "@/components/NovelCover";
 import { fetchNovels, useNovels } from "@/lib/novels-store";
 import { useAuth } from "@/lib/auth";
 import { useReadingHistory } from "@/lib/reader-store";
-import { NOVEL_GENRES, SITE_BRAND_FULL, SITE_TAGLINE } from "@/lib/seo";
+import {
+  buildFaqJsonLd,
+  buildPageHead,
+  NOVEL_GENRES,
+  SITE_BRAND_FULL,
+  SITE_NAME,
+  SITE_TAGLINE,
+  SITE_URL,
+} from "@/lib/seo";
 import { buildSlugId, formatCompactNumber } from "@/lib/slug";
 import { stripMarkdown } from "@/lib/markdown";
+
+const HOME_FAQS = [
+  {
+    question: `${SITE_NAME} có những thể loại truyện chữ nào?`,
+    answer: `${SITE_NAME} tổng hợp đầy đủ các dòng truyện chữ được yêu thích nhất hiện nay như Tiên Hiệp, Huyền Huyễn, Đô Thị, Ngôn Tình, Kiếm Hiệp, Hệ Thống, Xuyên Không, Trọng Sinh, Khoa Huyễn, Trinh Thám và truyện Full đã hoàn thành.`,
+  },
+  {
+    question: "Làm sao để tuỳ chỉnh màu giấy Sepia, cỡ chữ và lưu lịch sử đọc truyện?",
+    answer:
+      "Trong trang đọc chương, bạn bấm nút Tuỳ chỉnh ở góc phải phía trên để đổi 5 màu nền dịu mắt (Vàng Sepia, Trắng, Xanh nhạt, Đêm mực, Đen OLED), chọn phông chữ sách in và cỡ chữ. Lịch sử chương đang đọc được lưu tự động và đồng bộ lên đám mây khi đăng nhập.",
+  },
+  {
+    question: `Tác giả và dịch giả làm thế nào để đăng truyện lên ${SITE_NAME}?`,
+    answer:
+      "Bạn chỉ cần đăng ký tài khoản, gửi thông tin bút danh tại mục Đăng ký Tác giả. Sau khi kích hoạt, bạn có thể sử dụng Studio Đăng Truyện để tạo tác phẩm mới, tải ảnh bìa lên máy chủ lưu trữ và đăng chương tự động đếm chữ.",
+  },
+];
 
 export const Route = createFileRoute("/")({
   loader: async () => {
     const initialNovels = await fetchNovels();
     return { initialNovels };
   },
-  head: () => ({
-    meta: [
-      { title: SITE_BRAND_FULL },
-      { name: "description", content: SITE_TAGLINE },
-    ],
-  }),
+  head: ({ loaderData }) => {
+    const list = loaderData?.initialNovels ?? [];
+    const itemListLd = {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: `Truyện chữ đề cử nổi bật tại ${SITE_NAME}`,
+      itemListElement: list.slice(0, 10).map((n, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: n.title,
+        url: `${SITE_URL}/novel/${buildSlugId(n.title, n.id)}`,
+      })),
+    };
+
+    return buildPageHead({
+      title: SITE_BRAND_FULL,
+      description: SITE_TAGLINE,
+      path: "/",
+      keywords: [
+        "đọc truyện chữ",
+        "truyện chữ online",
+        "truyện tiên hiệp",
+        "truyện huyền huyễn",
+        "truyện ngôn tình full",
+        "truyện đô thị",
+        "truyện hệ thống",
+        "mê truyện các",
+      ],
+      jsonLd: [itemListLd, buildFaqJsonLd(HOME_FAQS)],
+    });
+  },
   component: HomePage,
 });
 
@@ -141,6 +192,7 @@ function HomePage() {
                     url={spotlight.coverUrl}
                     title={spotlight.title}
                     author={spotlight.author}
+                    priority
                   />
                 </Link>
               </div>
@@ -252,7 +304,7 @@ function HomePage() {
         <section>
           <div className="mb-5 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
-              <Clock className="h-5 w-5 text-accent" /> Mới Cập Nhật Chương
+              <Clock className="h-5 w-5 text-accent" /> Truyện Mới Cập Nhật Chương
             </h2>
             <Link to="/latest" className="text-xs font-semibold text-primary hover:underline">
               Xem kho truyện →
@@ -268,9 +320,9 @@ function HomePage() {
         {/* Genre Directory */}
         <section>
           <div className="mb-5">
-            <h2 className="text-xl font-extrabold tracking-tight">Khám Phá Theo Thể Loại</h2>
+            <h2 className="text-xl font-extrabold tracking-tight">Danh Mục Thể Loại Truyện Chữ</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Đầy đủ các dòng truyện chữ đặc sắc nhất từ cổ chí kim
+              Đầy đủ các dòng tiểu thuyết và truyện chữ đặc sắc nhất từ cổ chí kim
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
@@ -281,9 +333,9 @@ function HomePage() {
                 params={{ slug: g.slug }}
                 className="group rounded-2xl border border-border/70 bg-card/60 p-3.5 transition hover:border-primary/50 hover:bg-card"
               >
-                <p className="text-sm font-bold text-foreground group-hover:text-primary">
+                <h3 className="text-sm font-bold text-foreground group-hover:text-primary">
                   {g.name}
-                </p>
+                </h3>
                 <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-muted-foreground">
                   {g.description}
                 </p>
@@ -297,7 +349,7 @@ function HomePage() {
           <section>
             <div className="mb-5 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
-                <CheckCircle2 className="h-5 w-5 text-emerald-400" /> Truyện Đã Hoàn Thành (Full)
+                <CheckCircle2 className="h-5 w-5 text-emerald-400" /> Truyện Chữ Đã Hoàn Thành (Full)
               </h2>
               <Link
                 to="/latest"
@@ -323,8 +375,8 @@ function HomePage() {
                 Bạn là Tác giả sáng tác hoặc Dịch giả truyện chữ?
               </h2>
               <p className="mt-1 max-w-2xl text-xs text-muted-foreground sm:text-sm">
-                Tham gia Studio của Mê Truyện Các để đăng tải tác phẩm, quản lý chương truyện tự
-                động đếm chữ và kết nối hàng ngàn độc giả đam mê văn học mạng.
+                Tham gia Studio của {SITE_NAME} để đăng tải tác phẩm, quản lý chương truyện tự động
+                đếm chữ và kết nối hàng ngàn độc giả đam mê văn học mạng.
               </p>
             </div>
             <Link
@@ -333,6 +385,63 @@ function HomePage() {
             >
               {isContributor ? "Mở Studio Đăng Truyện" : "Đăng ký Tác giả ngay"}
             </Link>
+          </div>
+        </section>
+
+        {/* SEO Semantic Content & FAQ Section */}
+        <section className="grid gap-8 rounded-3xl border border-border/70 bg-card/40 p-6 sm:p-8 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-6">
+            <h2 className="text-lg font-extrabold tracking-tight">
+              Đọc Truyện Chữ Online Miễn Phí Mượt Mà Tại {SITE_NAME}
+            </h2>
+            <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              <strong>{SITE_NAME}</strong> là thư viện đọc truyện chữ trực tuyến được tối ưu chuyên
+              biệt cho điện thoại, máy tính bảng và máy tính. Kho nội dung cập nhật liên tục hàng
+              ngày các bộ{" "}
+              <Link to="/genre/$slug" params={{ slug: "tien-hiep" }} className="text-primary hover:underline">
+                truyện Tiên Hiệp
+              </Link>
+              ,{" "}
+              <Link to="/genre/$slug" params={{ slug: "huyen-huyen" }} className="text-primary hover:underline">
+                Huyền Huyễn
+              </Link>
+              ,{" "}
+              <Link to="/genre/$slug" params={{ slug: "ngon-tinh" }} className="text-primary hover:underline">
+                Ngôn Tình Full
+              </Link>
+              ,{" "}
+              <Link to="/genre/$slug" params={{ slug: "do-thi" }} className="text-primary hover:underline">
+                Đô Thị
+              </Link>{" "}
+              và{" "}
+              <Link to="/genre/$slug" params={{ slug: "he-thong" }} className="text-primary hover:underline">
+                Hệ Thống
+              </Link>{" "}
+              chọn lọc.
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              Trình đọc thông minh cho phép độc giả tuỳ biến màu giấy đọc sách cổ điển, ghi nhớ vị
+              trí chương vừa xem và đánh dấu vào tủ truyện cá nhân chỉ với một chạm.
+            </p>
+          </div>
+
+          <div className="space-y-3 lg:col-span-6">
+            <h3 className="flex items-center gap-2 text-sm font-extrabold tracking-wide uppercase">
+              <HelpCircle className="h-4 w-4 text-primary" /> Câu Hỏi Thường Gặp
+            </h3>
+            <div className="space-y-2.5">
+              {HOME_FAQS.map((faq) => (
+                <details
+                  key={faq.question}
+                  className="group rounded-2xl border border-border/70 bg-background/50 p-3.5 text-xs"
+                >
+                  <summary className="cursor-pointer font-bold text-foreground">
+                    {faq.question}
+                  </summary>
+                  <p className="mt-2 leading-relaxed text-muted-foreground">{faq.answer}</p>
+                </details>
+              ))}
+            </div>
           </div>
         </section>
       </main>

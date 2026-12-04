@@ -5,6 +5,7 @@ type NovelCoverProps = {
   url?: string | null;
   title: string;
   author?: string;
+  priority?: boolean;
   className?: string;
 };
 
@@ -24,16 +25,27 @@ function hashIndex(str: string): number {
   return h % PALETTES.length;
 }
 
-export function NovelCover({ url, title, author, className = "" }: NovelCoverProps) {
+export function NovelCover({
+  url,
+  title,
+  author,
+  priority = false,
+  className = "",
+}: NovelCoverProps) {
   const [failed, setFailed] = useState(false);
   const bg = PALETTES[hashIndex(title || "novel")];
+  const altText = author
+    ? `Ảnh bìa truyện chữ ${title} — Tác giả ${author}`
+    : `Ảnh bìa truyện chữ ${title}`;
 
   if (url && !failed) {
     return (
       <img
         src={url}
-        alt={`Ảnh bìa ${title}`}
-        loading="lazy"
+        alt={altText}
+        loading={priority ? "eager" : "lazy"}
+        decoding={priority ? "sync" : "async"}
+        fetchPriority={priority ? "high" : "auto"}
         onError={() => setFailed(true)}
         className={`h-full w-full object-cover ${className}`}
       />
@@ -42,6 +54,8 @@ export function NovelCover({ url, title, author, className = "" }: NovelCoverPro
 
   return (
     <div
+      role="img"
+      aria-label={altText}
       className={`flex h-full w-full flex-col justify-between bg-gradient-to-br ${bg} p-4 text-left select-none ${className}`}
     >
       <div className="flex items-center justify-between text-amber-300/70">

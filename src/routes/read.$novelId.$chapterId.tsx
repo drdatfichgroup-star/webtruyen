@@ -25,7 +25,7 @@ import {
   type ReaderTheme,
   type ReaderWidth,
 } from "@/lib/reader-store";
-import { SITE_NAME } from "@/lib/seo";
+import { buildBreadcrumbJsonLd, buildPageHead, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { buildSlugId, extractId, formatRelativeTime } from "@/lib/slug";
 
 export const Route = createFileRoute("/read/$novelId/$chapterId")({
@@ -38,19 +38,76 @@ export const Route = createFileRoute("/read/$novelId/$chapterId")({
     const novel = loaderData?.novel;
     const chapter = loaderData?.chapter;
     if (!novel || !chapter) {
-      return { meta: [{ title: `Đọc truyện — ${SITE_NAME}` }] };
+      return buildPageHead({
+        title: `Đọc truyện — ${SITE_NAME}`,
+        description: "Không tìm thấy chương truyện yêu cầu.",
+        path: "/latest",
+        noindex: true,
+      });
     }
-    return {
-      meta: [
-        {
-          title: `Chương ${chapter.chapterNumber}: ${chapter.title} — ${novel.title} | ${SITE_NAME}`,
-        },
-        {
-          name: "description",
-          content: `Đọc Chương ${chapter.chapterNumber}: ${chapter.title} của truyện ${novel.title} (Tác giả: ${novel.author}).`,
-        },
-      ],
+
+    const novelSlug = buildSlugId(novel.title, novel.id);
+    const chapterSlug = buildSlugId(chapter.title, chapter.id);
+    const canonicalPath = `/read/${novelSlug}/${chapterSlug}`;
+    const prevPath = loaderData.prevChapter
+      ? `/read/${novelSlug}/${buildSlugId(loaderData.prevChapter.title, loaderData.prevChapter.id)}`
+      : null;
+    const nextPath = loaderData.nextChapter
+      ? `/read/${novelSlug}/${buildSlugId(loaderData.nextChapter.title, loaderData.nextChapter.id)}`
+      : null;
+
+    const snippet = (chapter.content || "").replace(/\s+/g, " ").trim().slice(0, 125);
+    const description = snippet
+      ? `${novel.title} - Chương ${chapter.chapterNumber}: ${chapter.title}. ${snippet}...`
+      : `Đọc ${novel.title} Chương ${chapter.chapterNumber}: ${chapter.title} (Tác giả: ${novel.author}) miễn phí tại ${SITE_NAME}.`;
+
+    const chapterJsonLd = {
+      "@context": "https://schema.org",
+      "@type": "Chapter",
+      name: `Chương ${chapter.chapterNumber}: ${chapter.title}`,
+      position: chapter.chapterNumber,
+      url: `${SITE_URL}${canonicalPath}`,
+      inLanguage: "vi-VN",
+      wordCount: chapter.wordCount,
+      datePublished: chapter.createdAt,
+      dateModified: chapter.updatedAt || chapter.createdAt,
+      author: {
+        "@type": "Person",
+        name: novel.author,
+      },
+      isPartOf: {
+        "@type": "Book",
+        name: novel.title,
+        url: `${SITE_URL}/novel/${novelSlug}`,
+      },
     };
+
+    const breadcrumbLd = buildBreadcrumbJsonLd([
+      { name: "Trang chủ", path: "/" },
+      { name: novel.title, path: `/novel/${novelSlug}` },
+      { name: `Chương ${chapter.chapterNumber}: ${chapter.title}`, path: canonicalPath },
+    ]);
+
+    return buildPageHead({
+      title: `${novel.title} - Chương ${chapter.chapterNumber}: ${chapter.title} | ${SITE_NAME}`,
+      description,
+      path: canonicalPath,
+      ogType: "article",
+      image: novel.coverUrl || undefined,
+      imageAlt: `${novel.title} - Chương ${chapter.chapterNumber}: ${chapter.title}`,
+      author: novel.author,
+      publishedTime: chapter.createdAt,
+      modifiedTime: chapter.updatedAt || chapter.createdAt,
+      prevPath,
+      nextPath,
+      keywords: [
+        novel.title,
+        `${novel.title} chương ${chapter.chapterNumber}`,
+        chapter.title,
+        novel.author,
+      ],
+      jsonLd: [chapterJsonLd, breadcrumbLd],
+    });
   },
   component: ChapterReaderPage,
 });
@@ -88,7 +145,6 @@ function ChapterReaderPage() {
 
   const novelSlug = novel ? buildSlugId(novel.title, novel.id) : "";
 
-  // Record view & reading history
   useEffect(() => {
     if (!novel || !chapter) return;
     incrementChapterViewOnce(chapter.id);
@@ -107,7 +163,6 @@ function ChapterReaderPage() {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, [novel?.id, chapter?.id, user?.id]);
 
-  // Keyboard shortcuts Left/Right
   useEffect(() => {
     if (!novel) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -272,7 +327,6 @@ function ChapterReaderPage() {
                 </button>
               </div>
 
-              {/* Theme swatches */}
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-24 font-semibold" style={{ color: "var(--reader-muted)" }}>
                   Màu nền:
@@ -296,7 +350,6 @@ function ChapterReaderPage() {
                 ))}
               </div>
 
-              {/* Font family */}
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-24 font-semibold" style={{ color: "var(--reader-muted)" }}>
                   Phông chữ:
@@ -316,7 +369,6 @@ function ChapterReaderPage() {
                 ))}
               </div>
 
-              {/* Font size & line height & width */}
               <div className="flex flex-wrap items-center gap-6">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold" style={{ color: "var(--reader-muted)" }}>
@@ -444,6 +496,23 @@ function ChapterReaderPage() {
 
       {/* Main Reading Content */}
       <article className={`mx-auto ${widthClass} px-5 py-10 sm:px-8 sm:py-14`}>
+        {/* Semantic Breadcrumb */}
+        <nav
+          aria-label="Breadcrumb"
+          className="mb-6 flex flex-wrap items-center justify-center gap-1.5 text-xs"
+          style={{ color: "var(--reader-muted)" }}
+        >
+          <Link to="/" className="hover:underline">
+            Trang chủ
+          </Link>
+          <span>›</span>
+          <Link to="/novel/$novelId" params={{ novelId: novelSlug }} className="hover:underline">
+            {novel.title}
+          </Link>
+          <span>›</span>
+          <span>Chương {chapter.chapterNumber}</span>
+        </nav>
+
         {/* Chapter Heading */}
         <header
           className="mb-10 border-b pb-6 text-center"
@@ -461,7 +530,15 @@ function ChapterReaderPage() {
             Chương {chapter.chapterNumber}: {chapter.title}
           </h1>
           <p className="mt-3 text-xs" style={{ color: "var(--reader-muted)" }}>
-            {novel.title} · Tác giả: {novel.author} · {chapter.wordCount} chữ · Cập nhật{" "}
+            Truyện:{" "}
+            <Link
+              to="/novel/$novelId"
+              params={{ novelId: novelSlug }}
+              className="font-semibold hover:underline"
+            >
+              {novel.title}
+            </Link>{" "}
+            · Tác giả: {novel.author} · {chapter.wordCount} chữ · Cập nhật{" "}
             {formatRelativeTime(chapter.createdAt)}
           </p>
         </header>
@@ -484,6 +561,7 @@ function ChapterReaderPage() {
 
         {/* Bottom Chapter Navigation */}
         <nav
+          aria-label="Điều hướng chương"
           className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t pt-8"
           style={{ borderColor: "var(--reader-border)" }}
         >
@@ -494,6 +572,7 @@ function ChapterReaderPage() {
                 novelId: novelSlug,
                 chapterId: buildSlugId(prevChapter.title, prevChapter.id),
               }}
+              rel="prev"
               className="inline-flex items-center gap-1.5 rounded-full border px-5 py-2.5 text-xs font-bold transition hover:opacity-80 sm:text-sm"
               style={{
                 borderColor: "var(--reader-border)",
@@ -530,6 +609,7 @@ function ChapterReaderPage() {
                 novelId: novelSlug,
                 chapterId: buildSlugId(nextChapter.title, nextChapter.id),
               }}
+              rel="next"
               className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-white shadow transition hover:opacity-90 sm:text-sm"
               style={{ backgroundColor: "var(--reader-accent)" }}
             >

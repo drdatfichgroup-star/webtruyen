@@ -1,11 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
-import { SITE_NAME } from "@/lib/seo";
+import { SeoBreadcrumbs } from "@/components/SeoBreadcrumbs";
+import { buildPageHead, SITE_NAME } from "@/lib/seo";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => ({
-    meta: [{ title: `Chính Sách Bảo Mật — ${SITE_NAME}` }],
-  }),
+  head: () =>
+    buildPageHead({
+      title: `Chính Sách Bảo Mật — ${SITE_NAME}`,
+      description: `Chính sách bảo vệ dữ liệu cá nhân, email và quyền riêng tư của độc giả tại ${SITE_NAME}.`,
+      path: "/privacy",
+    }),
   component: PrivacyPage,
 });
 
@@ -14,6 +18,7 @@ function PrivacyPage() {
     <div className="min-h-screen">
       <SiteHeader />
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-12">
+        <SeoBreadcrumbs items={[{ label: "Chính sách bảo mật" }]} />
         <h1 className="text-3xl font-extrabold tracking-tight">Chính Sách Bảo Mật</h1>
         <div className="space-y-4 rounded-3xl border border-border bg-card/70 p-6 text-sm leading-relaxed text-foreground/90 sm:p-8">
           <p>

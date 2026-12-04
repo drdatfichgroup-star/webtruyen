@@ -1,9 +1,0 @@
-# Mê Truyện Các — Nền Tảng Đọc Truyện Chữ Online
-
-> Mê Truyện Các là kho truyện chữ trực tuyến tối ưu trải nghiệm đọc cho độc giả Việt: Tiên Hiệp, Huyền Huyễn, Đô Thị, Ngôn Tình, Kiếm Hiệp, Hệ Thống.
-
-## Các trang chính
-- [Trang chủ](/): Truyện đề cử, mới cập nhật chương và bảng xếp hạng đọc nhiều.
-- [Kho truyện](/latest): Tìm kiếm và lọc truyện chữ theo thể loại, trạng thái, số chữ.
-- [Bảng xếp hạng](/featured): Top lượt đọc, biên tập đề cử và truyện đã hoàn thành.
-- [Tủ truyện](/bookmarks): Lịch sử đọc dở và danh sách truyện đánh dấu cá nhân.

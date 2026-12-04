@@ -1,12 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Mail, MessageSquare } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
-import { SITE_DOMAIN, SITE_NAME } from "@/lib/seo";
+import { SeoBreadcrumbs } from "@/components/SeoBreadcrumbs";
+import { buildBreadcrumbJsonLd, buildPageHead, SITE_DOMAIN, SITE_NAME } from "@/lib/seo";
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({
-    meta: [{ title: `Liên Hệ Hỗ Trợ — ${SITE_NAME}` }],
-  }),
+  head: () =>
+    buildPageHead({
+      title: `Liên Hệ Ban Quản Trị — ${SITE_NAME}`,
+      description: `Liên hệ đội ngũ vận hành ${SITE_NAME} về tài khoản, xét duyệt quyền Tác giả / Dịch giả, góp ý tính năng hoặc vấn đề bản quyền.`,
+      path: "/contact",
+      jsonLd: buildBreadcrumbJsonLd([
+        { name: "Trang chủ", path: "/" },
+        { name: "Liên hệ", path: "/contact" },
+      ]),
+    }),
   component: ContactPage,
 });
 
@@ -15,6 +23,7 @@ function ContactPage() {
     <div className="min-h-screen">
       <SiteHeader />
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-12">
+        <SeoBreadcrumbs items={[{ label: "Liên hệ" }]} />
         <h1 className="text-3xl font-extrabold tracking-tight">Liên Hệ Ban Quản Trị</h1>
         <div className="space-y-4 rounded-3xl border border-border bg-card/70 p-6 text-sm leading-relaxed sm:p-8">
           <p className="text-muted-foreground">

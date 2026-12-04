@@ -3,9 +3,16 @@ import { useMemo, useState } from "react";
 import { Filter, Search } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { NovelRowCard } from "@/components/NovelCard";
+import { SeoBreadcrumbs } from "@/components/SeoBreadcrumbs";
 import { fetchNovels, useNovels } from "@/lib/novels-store";
-import { NOVEL_GENRES, SITE_NAME } from "@/lib/seo";
-import { slugify } from "@/lib/slug";
+import {
+  buildBreadcrumbJsonLd,
+  buildPageHead,
+  NOVEL_GENRES,
+  SITE_NAME,
+  SITE_URL,
+} from "@/lib/seo";
+import { buildSlugId, slugify } from "@/lib/slug";
 
 type CatalogSearch = {
   q?: string;
@@ -27,19 +34,58 @@ export const Route = createFileRoute("/latest")({
         ? search.sort
         : "latest",
   }),
-  loader: async () => {
-    const initialNovels = await fetchNovels();
-    return { initialNovels };
-  },
-  head: () => ({
-    meta: [
-      { title: `Kho Truyện Chữ & Lọc Truyện — ${SITE_NAME}` },
-      {
-        name: "description",
-        content: "Tìm kiếm và lọc truyện chữ theo thể loại, trạng thái hoàn thành, số chương và lượt đọc.",
-      },
-    ],
+  loaderDeps: ({ search }) => ({
+    hasQueryFilter: Boolean(
+      search.q ||
+        search.genre ||
+        (search.status && search.status !== "all") ||
+        (search.sort && search.sort !== "latest"),
+    ),
   }),
+  loader: async ({ deps }) => {
+    const initialNovels = await fetchNovels();
+    return { initialNovels, hasQueryFilter: deps.hasQueryFilter };
+  },
+  head: ({ loaderData }) => {
+    const novels = loaderData?.initialNovels ?? [];
+    const hasFilter = Boolean(loaderData?.hasQueryFilter);
+
+    const collectionLd = {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: `Kho Truyện Chữ Mới Cập Nhật — ${SITE_NAME}`,
+      url: `${SITE_URL}/latest`,
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: novels.slice(0, 20).map((n, i) => ({
+          "@type": "ListItem",
+          position: i + 1,
+          name: n.title,
+          url: `${SITE_URL}/novel/${buildSlugId(n.title, n.id)}`,
+        })),
+      },
+    };
+
+    const breadcrumbLd = buildBreadcrumbJsonLd([
+      { name: "Trang chủ", path: "/" },
+      { name: "Kho truyện chữ", path: "/latest" },
+    ]);
+
+    return buildPageHead({
+      title: `Kho Truyện Chữ Mới Cập Nhật & Lọc Truyện Nâng Cao — ${SITE_NAME}`,
+      description:
+        "Danh sách truyện chữ mới cập nhật chương liên tục: tìm kiếm theo tên truyện, tác giả, lọc truyện Full hoàn thành, Tiên Hiệp, Huyền Huyễn, Ngôn Tình.",
+      path: "/latest",
+      noindex: hasFilter,
+      keywords: [
+        "truyện mới cập nhật",
+        "kho truyện chữ",
+        "tìm truyện chữ",
+        "truyện chữ hoàn thành",
+      ],
+      jsonLd: [collectionLd, breadcrumbLd],
+    });
+  },
   component: CatalogPage,
 });
 
@@ -91,11 +137,13 @@ function CatalogPage() {
     <div className="min-h-screen">
       <SiteHeader />
       <main className="mx-auto max-w-7xl px-4 py-8">
+        <SeoBreadcrumbs items={[{ label: "Kho truyện chữ" }]} />
+
         <div className="rounded-3xl border border-border bg-card/70 p-5 sm:p-7">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
             <div>
               <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-                Kho Truyện Chữ
+                Kho Truyện Chữ Mới Cập Nhật
               </h1>
               <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
                 Tìm thấy <strong className="text-foreground">{filtered.length}</strong> bộ truyện phù
@@ -127,7 +175,6 @@ function CatalogPage() {
             </form>
           </div>
 
-          {/* Filter controls */}
           <div className="mt-6 space-y-4 border-t border-border/60 pt-5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 font-semibold text-muted-foreground">
@@ -209,7 +256,6 @@ function CatalogPage() {
           </div>
         </div>
 
-        {/* Results */}
         {filtered.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-dashed border-border bg-card/30 p-12 text-center">
             <p className="text-base font-semibold">Không tìm thấy truyện phù hợp với bộ lọc</p>

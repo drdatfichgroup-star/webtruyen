@@ -359,10 +359,25 @@ export function useNovelsStatus(): { loaded: boolean; missingSchema: boolean } {
   return { loaded, missingSchema };
 }
 
+export type RatingSummary = {
+  average: number;
+  count: number;
+};
+
 export async function fetchNovelWithChapters(
   novelId: string,
-): Promise<{ novel: Novel | null; chapters: ChapterMeta[] }> {
-  const [{ data: novelRow, error: novelErr }, { data: chRows, error: chErr }] = await Promise.all([
+): Promise<{
+  novel: Novel | null;
+  chapters: ChapterMeta[];
+  relatedNovels: Novel[];
+  ratingSummary: RatingSummary;
+}> {
+  const [
+    { data: novelRow, error: novelErr },
+    { data: chRows, error: chErr },
+    { data: ratingRows },
+    allList,
+  ] = await Promise.all([
     supabase.from("novels").select("*").eq("id", novelId).maybeSingle(),
     supabase
       .from("chapters")
@@ -371,20 +386,52 @@ export async function fetchNovelWithChapters(
       )
       .eq("novel_id", novelId)
       .order("chapter_number", { ascending: true }),
+    supabase.from("ratings").select("score").eq("novel_id", novelId),
+    fetchNovels(),
   ]);
 
   if (novelErr && isMissingSchemaError(novelErr)) {
     missingSchema = true;
     const demoNovel = DEMO_NOVELS.find((n) => n.id === novelId) ?? null;
     const demoChs = DEMO_CHAPTERS.filter((c) => c.novelId === novelId);
-    return { novel: demoNovel, chapters: demoChs };
+    const related = DEMO_NOVELS.filter((n) => n.id !== novelId).slice(0, 6);
+    return {
+      novel: demoNovel,
+      chapters: demoChs,
+      relatedNovels: related,
+      ratingSummary: { average: 0, count: 0 },
+    };
   }
 
   if (chErr) console.error("fetchNovelWithChapters chapters error:", chErr);
 
+  const novel = novelRow ? mapNovelRow(novelRow) : null;
+  const scores = (ratingRows ?? []).map((r: any) => Number(r.score)).filter((n) => n >= 1 && n <= 5);
+  const ratingSummary: RatingSummary = {
+    count: scores.length,
+    average: scores.length
+      ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1))
+      : 0,
+  };
+
+  const relatedNovels = novel
+    ? allList
+        .filter(
+          (n) =>
+            n.id !== novel.id &&
+            (n.genres.some((g) => novel.genres.includes(g)) || n.author === novel.author),
+        )
+        .slice(0, 6)
+    : [];
+
   return {
-    novel: novelRow ? mapNovelRow(novelRow) : null,
+    novel,
     chapters: (chRows ?? []).map(mapChapterMeta),
+    relatedNovels:
+      relatedNovels.length > 0
+        ? relatedNovels
+        : allList.filter((n) => n.id !== novelId).slice(0, 6),
+    ratingSummary,
   };
 }
 

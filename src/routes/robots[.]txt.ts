@@ -1,25 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SITE_NAME, SITE_URL } from "@/lib/seo";
+import { generateRobotsTxt } from "@/lib/sitemap";
+import { resolveOrigin } from "@/lib/seo";
 
 export const Route = createFileRoute("/robots.txt")({
   server: {
     handlers: {
-      GET: () => {
-        const body = [
-          `# Robots.txt — ${SITE_NAME}`,
-          "User-agent: *",
-          "Allow: /",
-          "Disallow: /admin",
-          "Disallow: /admin-applications",
-          "Disallow: /apply",
-          "Disallow: /bookmarks",
-          "",
-          `Sitemap: ${SITE_URL}/sitemap.xml`,
-          "",
-        ].join("\n");
-
-        return new Response(body, {
-          headers: { "content-type": "text/plain; charset=utf-8" },
+      GET: ({ request }) => {
+        const origin = resolveOrigin(request.url);
+        return new Response(generateRobotsTxt(origin), {
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "public, max-age=3600",
+          },
         });
       },
     },

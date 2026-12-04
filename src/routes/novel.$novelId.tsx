@@ -11,18 +11,27 @@ import {
   Feather,
   ListOrdered,
   Search,
+  Sparkles,
   User,
 } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/SiteHeader";
 import { NovelCover } from "@/components/NovelCover";
+import { NovelCard } from "@/components/NovelCard";
+import { SeoBreadcrumbs } from "@/components/SeoBreadcrumbs";
 import { RatingWidget } from "@/components/RatingWidget";
 import { CommentSection } from "@/components/CommentSection";
 import { fetchNovelWithChapters } from "@/lib/novels-store";
 import { useAuth } from "@/lib/auth";
 import { useBookmarks, useReadingHistory } from "@/lib/reader-store";
 import { renderMarkdown, stripMarkdown } from "@/lib/markdown";
-import { NOVEL_STATUS_LABELS, SITE_NAME } from "@/lib/seo";
+import {
+  buildBreadcrumbJsonLd,
+  buildPageHead,
+  NOVEL_STATUS_LABELS,
+  SITE_NAME,
+  SITE_URL,
+} from "@/lib/seo";
 import {
   buildSlugId,
   extractId,
@@ -39,23 +48,94 @@ export const Route = createFileRoute("/novel/$novelId")({
   head: ({ loaderData }) => {
     const novel = loaderData?.novel;
     if (!novel) {
-      return { meta: [{ title: `Không tìm thấy truyện — ${SITE_NAME}` }] };
+      return buildPageHead({
+        title: `Không tìm thấy truyện — ${SITE_NAME}`,
+        description: "Bộ truyện không tồn tại hoặc đã được di chuyển.",
+        path: "/latest",
+        noindex: true,
+      });
     }
-    const desc = stripMarkdown(novel.synopsis).slice(0, 160);
-    return {
-      meta: [
-        { title: `${novel.title} — ${novel.author} | ${SITE_NAME}` },
-        { name: "description", content: desc },
-        { property: "og:title", content: `${novel.title} — ${SITE_NAME}` },
-        { property: "og:description", content: desc },
-      ],
+
+    const novelSlug = buildSlugId(novel.title, novel.id);
+    const canonicalPath = `/novel/${novelSlug}`;
+    const statusLabel = NOVEL_STATUS_LABELS[novel.status] || "Đang ra";
+    const rawDesc = stripMarkdown(novel.synopsis);
+    const desc =
+      rawDesc.length > 20
+        ? `Đọc truyện ${novel.title} của tác giả ${novel.author} (${statusLabel}, ${loaderData.chapters.length || novel.chapterCount} chương). ${rawDesc}`.slice(
+            0,
+            160,
+          )
+        : `Đọc truyện chữ ${novel.title} — Tác giả ${novel.author} miễn phí cập nhật nhanh nhất tại ${SITE_NAME}.`;
+
+    const primaryGenre = novel.genres[0] || "Truyện Chữ";
+    const primaryGenreSlug = slugify(primaryGenre);
+
+    const bookJsonLd: Record<string, unknown> = {
+      "@context": "https://schema.org",
+      "@type": "Book",
+      name: novel.title,
+      url: `${SITE_URL}${canonicalPath}`,
+      inLanguage: "vi-VN",
+      bookFormat: "https://schema.org/EBook",
+      author: {
+        "@type": "Person",
+        name: novel.author,
+      },
+      description: rawDesc.slice(0, 500),
+      genre: novel.genres,
+      keywords: [...novel.genres, ...novel.tags, novel.title, novel.author].join(", "),
+      numberOfPages: loaderData.chapters.length || novel.chapterCount,
+      datePublished: novel.createdAt,
+      dateModified: novel.latestChapterAt || novel.updatedAt,
+      ...(novel.coverUrl ? { image: novel.coverUrl } : {}),
+      ...(loaderData.ratingSummary.count > 0
+        ? {
+            aggregateRating: {
+              "@type": "AggregateRating",
+              ratingValue: loaderData.ratingSummary.average,
+              ratingCount: loaderData.ratingSummary.count,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          }
+        : {}),
     };
+
+    const breadcrumbLd = buildBreadcrumbJsonLd([
+      { name: "Trang chủ", path: "/" },
+      ...(primaryGenreSlug
+        ? [{ name: `Truyện ${primaryGenre}`, path: `/genre/${primaryGenreSlug}` }]
+        : []),
+      { name: novel.title, path: canonicalPath },
+    ]);
+
+    return buildPageHead({
+      title: `${novel.title} — ${novel.author} [${statusLabel}] | ${SITE_NAME}`,
+      description: desc,
+      path: canonicalPath,
+      ogType: "book",
+      image: novel.coverUrl || undefined,
+      imageAlt: `Ảnh bìa truyện ${novel.title} — ${novel.author}`,
+      author: novel.author,
+      publishedTime: novel.createdAt,
+      modifiedTime: novel.latestChapterAt || novel.updatedAt,
+      keywords: [
+        novel.title,
+        `đọc truyện ${novel.title}`,
+        `${novel.title} full`,
+        novel.author,
+        ...novel.genres.map((g) => `truyện ${g.toLowerCase()}`),
+        ...novel.tags,
+      ],
+      jsonLd: [bookJsonLd, breadcrumbLd],
+    });
   },
   component: NovelDetailPage,
 });
 
 function NovelDetailPage() {
-  const { novel, chapters } = Route.useLoaderData();
+  const { novel, chapters, relatedNovels } = Route.useLoaderData();
   const { user, isAdmin } = useAuth();
   const { isBookmarked, toggleBookmark } = useBookmarks(user?.id);
   const { getNovelProgress } = useReadingHistory(user?.id);
@@ -99,6 +179,7 @@ function NovelDetailPage() {
 
   const novelSlug = buildSlugId(novel.title, novel.id);
   const firstChapter = chapters[0] ?? null;
+  const primaryGenre = novel.genres[0];
   const savedProgress = getNovelProgress(novel.id);
   const savedBookmarked = isBookmarked(novel.id);
   const canEdit = Boolean(user && (isAdmin || novel.createdBy === user.id));
@@ -113,13 +194,27 @@ function NovelDetailPage() {
       <SiteHeader />
 
       <main className="mx-auto max-w-6xl px-4 py-8">
+        <SeoBreadcrumbs
+          items={[
+            ...(primaryGenre
+              ? [{ label: `Truyện ${primaryGenre}`, to: `/genre/${slugify(primaryGenre)}` }]
+              : [{ label: "Kho truyện", to: "/latest" }]),
+            { label: novel.title },
+          ]}
+        />
+
         {/* Top Hero Card */}
-        <section className="rounded-3xl border border-border bg-card/75 p-6 shadow-xl sm:p-8">
+        <article className="rounded-3xl border border-border bg-card/75 p-6 shadow-xl sm:p-8">
           <div className="grid gap-8 md:grid-cols-12">
             {/* Cover */}
             <div className="mx-auto w-48 sm:w-56 md:col-span-4 lg:col-span-3 md:w-full">
               <div className="aspect-[3/4] overflow-hidden rounded-2xl border border-border shadow-xl">
-                <NovelCover url={novel.coverUrl} title={novel.title} author={novel.author} />
+                <NovelCover
+                  url={novel.coverUrl}
+                  title={novel.title}
+                  author={novel.author}
+                  priority
+                />
               </div>
             </div>
 
@@ -155,7 +250,14 @@ function NovelDetailPage() {
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
                     <User className="h-4 w-4 text-primary" />
-                    Tác giả: <strong className="text-foreground">{novel.author}</strong>
+                    Tác giả:{" "}
+                    <Link
+                      to="/latest"
+                      search={{ q: novel.author }}
+                      className="font-bold text-foreground hover:text-primary hover:underline"
+                    >
+                      {novel.author}
+                    </Link>
                   </span>
                   {novel.translator && (
                     <span className="inline-flex items-center gap-1.5">
@@ -258,11 +360,13 @@ function NovelDetailPage() {
               </div>
             </div>
           </div>
-        </section>
+        </article>
 
         {/* Synopsis */}
         <section className="mt-8 rounded-3xl border border-border bg-card/60 p-6 sm:p-8">
-          <h2 className="text-lg font-extrabold tracking-tight">Giới Thiệu / Văn Án</h2>
+          <h2 className="text-lg font-extrabold tracking-tight">
+            Giới Thiệu Truyện {novel.title}
+          </h2>
           <div
             className="md-content mt-4 text-sm text-foreground/90 sm:text-base"
             dangerouslySetInnerHTML={{
@@ -272,12 +376,14 @@ function NovelDetailPage() {
           {novel.tags.length > 0 && (
             <div className="mt-5 flex flex-wrap gap-1.5 border-t border-border/60 pt-4">
               {novel.tags.map((tag) => (
-                <span
+                <Link
                   key={tag}
-                  className="rounded-md bg-secondary px-2.5 py-1 text-xs text-muted-foreground"
+                  to="/latest"
+                  search={{ q: tag }}
+                  className="rounded-md bg-secondary px-2.5 py-1 text-xs text-muted-foreground transition hover:text-primary"
                 >
                   #{tag}
-                </span>
+                </Link>
               ))}
             </div>
           )}
@@ -357,6 +463,31 @@ function NovelDetailPage() {
             </div>
           )}
         </section>
+
+        {/* Related Novels Internal Linking */}
+        {relatedNovels.length > 0 && (
+          <section className="mt-10">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
+                <Sparkles className="h-5 w-5 text-primary" /> Truyện Cùng Thể Loại Đề Cử
+              </h2>
+              {primaryGenre && (
+                <Link
+                  to="/genre/$slug"
+                  params={{ slug: slugify(primaryGenre) }}
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  Xem thêm {primaryGenre} →
+                </Link>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-6">
+              {relatedNovels.map((rel) => (
+                <NovelCard key={rel.id} novel={rel} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Comments */}
         <CommentSection novelId={novel.id} />
