@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   BookMarked,
-  BookOpen,
   ChevronDown,
   Compass,
   Database,
@@ -18,7 +17,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useNovelsStatus } from "@/lib/novels-store";
-import { NOVEL_GENRES, SITE_NAME } from "@/lib/seo";
+import { NOVEL_GENRES } from "@/lib/seo";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export function SiteHeader() {
   const { user, profile, isAdmin, isContributor, signOut } = useAuth();
@@ -55,18 +55,8 @@ export function SiteHeader() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
           {/* Logo */}
           <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-brand text-primary-foreground shadow-glow">
-                <BookOpen className="h-5 w-5" />
-              </div>
-              <div className="leading-tight">
-                <span className="block text-base font-extrabold tracking-tight text-foreground">
-                  {SITE_NAME}
-                </span>
-                <span className="hidden text-[10px] font-medium tracking-wider text-muted-foreground uppercase sm:block">
-                  Truyện Chữ Online
-                </span>
-              </div>
+            <Link to="/" aria-label="Về trang chủ Mê Truyện Các">
+              <BrandLogo size="md" />
             </Link>
 
             {/* Desktop Nav */}

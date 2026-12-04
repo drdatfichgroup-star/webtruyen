@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { BookOpen, LogIn, UserPlus } from "lucide-react";
+import { LogIn, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/SiteHeader";
+import { BrandLogo } from "@/components/BrandLogo";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { SITE_NAME } from "@/lib/seo";
@@ -87,9 +88,7 @@ function LoginPage() {
       <main className="mx-auto max-w-md px-4 py-12">
         <div className="rounded-3xl border border-border bg-card p-6 shadow-xl sm:p-8">
           <div className="mb-5 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-brand text-primary-foreground">
-              <BookOpen className="h-5 w-5" />
-            </div>
+            <BrandLogo size="lg" showWordmark={false} />
             <div>
               <h1 className="text-xl font-extrabold tracking-tight">
                 {mode === "signin" ? "Đăng Nhập Tài Khoản" : "Tạo Tài Khoản Mới"}

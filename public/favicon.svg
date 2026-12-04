@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2436" />
+      <stop offset="100%" stop-color="#11141F" />
+    </linearGradient>
+    <linearGradient id="gold" x1="14" y1="10" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="50%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="jade" x1="28" y1="12" x2="48" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EE7B7" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded App Tile -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" stroke="#F59E0B" stroke-opacity="0.35" stroke-width="2" />
+
+  <!-- Open Book Pages -->
+  <path
+    d="M14 23C14 21.3431 15.3431 20 17 20H26C29.3137 20 32 22.6863 32 26V47C32 45.3431 30.2091 44 28 44H17C15.3431 44 14 42.6569 14 41V23Z"
+    fill="url(#gold)"
+    fill-opacity="0.16"
+    stroke="url(#gold)"
+    stroke-width="2.6"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M50 23C50 21.3431 48.6569 20 47 20H38C34.6863 20 32 22.6863 32 26V47C32 45.3431 33.7909 44 36 44H47C48.6569 44 50 42.6569 50 41V23Z"
+    fill="url(#gold)"
+    fill-opacity="0.16"
+    stroke="url(#gold)"
+    stroke-width="2.6"
+    stroke-linejoin="round"
+  />
+
+  <!-- Subtle Book Spine Base -->
+  <path
+    d="M20 49C24 47.5 28.5 47.5 32 49.5C35.5 47.5 40 47.5 44 49"
+    stroke="url(#gold)"
+    stroke-width="2.2"
+    stroke-linecap="round"
+  />
+
+  <!-- Golden Feather Quill Rising from Book -->
+  <path
+    d="M44.5 11.5C38.5 12.5 33.5 17 32 24.5C36.5 24 41.5 21 44.5 16.5C45.3 15.3 45.5 13 44.5 11.5Z"
+    fill="url(#jade)"
+    stroke="#ECFDF5"
+    stroke-width="1.2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M32 33L42.5 13.5"
+    stroke="#FEF3C7"
+    stroke-width="2"
+    stroke-linecap="round"
+  />
+
+  <!-- Sparkle Accent -->
+  <circle cx="22" cy="14.5" r="1.8" fill="#FDE68A" />
+</svg>

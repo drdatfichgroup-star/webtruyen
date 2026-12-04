@@ -1,17 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen } from "lucide-react";
 import { NOVEL_GENRES, SITE_NAME, SITE_TAGLINE } from "@/lib/seo";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-border/70 bg-card/40">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3">
-          <Link to="/" className="inline-flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-brand text-primary-foreground">
-              <BookOpen className="h-4 w-4" />
-            </div>
-            <span className="text-lg font-extrabold tracking-tight">{SITE_NAME}</span>
+          <Link to="/" className="inline-flex items-center">
+            <BrandLogo size="sm" showSubtitle={false} />
           </Link>
           <p className="text-xs leading-relaxed text-muted-foreground">{SITE_TAGLINE}</p>
         </div>

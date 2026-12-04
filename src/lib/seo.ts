@@ -255,7 +255,12 @@ export function buildWebsiteJsonLd() {
       name: SITE_NAME,
       alternateName: SITE_ALT_NAMES,
       url: SITE_URL,
-      logo: `${SITE_URL}/favicon.ico`,
+      logo: {
+        "@type": "ImageObject",
+        url: `${SITE_URL}/logo.png`,
+        width: 256,
+        height: 256,
+      },
     },
     {
       "@context": "https://schema.org",
