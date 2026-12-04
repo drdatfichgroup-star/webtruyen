@@ -1,0 +1,9 @@
+# Robots.txt — Mê Truyện Các
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin-applications
+Disallow: /apply
+Disallow: /bookmarks
+
+Sitemap: https://metruyencac.vn/sitemap.xml
